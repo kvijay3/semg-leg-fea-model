@@ -1,0 +1,136 @@
+# Stage 2 Anatomical Lower-Leg Model Configuration (BodyParts3D / human-muscle-rig)
+# All lengths in METRES (SI units). All angles in DEGREES.
+#
+# Coordinate system (identical to Stage 1 — Right-handed Cartesian, right lower leg):
+#   Origin (0, 0, 0): Mid-calf centroid in XY at the distal cut plane (just above ankle).
+#   +Z : Proximal (toward knee; range [0, 0.280] m).
+#   +X : Anterior (shin / tibial crest direction; theta = 0 deg).
+#   +Y : Medial (inner aspect of right leg; theta = +90 deg).
+#   -X : Posterior (calf / gastrocnemius; theta = 180 deg).
+#   -Y : Lateral (outer aspect of right leg, fibula side; theta = -90 / 270 deg).
+
+model:
+  name: "lower_leg_right_stage2_anatomical"
+  leg_side: "right"
+  units: "m"
+  description: "BodyParts3D-derived right lower leg with 8 separate muscles, tibia, fibula, connective tissue fill, adjustable fat & skin envelopes, and conforming electrode strip"
+
+source:
+  repo: "https://github.com/robin38n/human-muscle-rig"
+  release_tag: "v1.2.0"
+  glb_path: "data/bodyparts3d/human-muscle-rig.male.glb"
+  metadata_json_path: "data/bodyparts3d/human-muscle-rig.json"
+  license: "CC-BY-4.0"
+  attribution: "human-muscle-rig © 2026 Robin Neubauer, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Adapted from BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International (https://dbarchive.biosciencedbc.jp/en/bodyparts3d/)."
+
+# Crop window in GLB-rotated metres (right tibia spans [-0.006, 0.374] m)
+# Gives 280 mm segment: just below knee/fibular head to just above ankle malleoli.
+crop:
+  z_glb_min_m: 0.045
+  z_glb_max_m: 0.325
+  voxel_size_m: 0.0018          # 1.8 mm isotropic voxelization for overlap audit & SDF resolution
+
+# Structures extracted separately from human-muscle-rig GLB by cell index
+structures:
+  tibia:                     {cell: 30,  tag: 4,  kind: "bone",   fma: ["FMA24477"]}
+  fibula:                    {cell: 32,  tag: 5,  kind: "bone",   fma: ["FMA24480"]}
+  gastrocnemius_medial:      {cell: 284, tag: 11, kind: "muscle", fma: ["FMA45957"]}
+  gastrocnemius_lateral:     {cell: 286, tag: 12, kind: "muscle", fma: ["FMA45960"]}
+  soleus:                    {cell: 288, tag: 13, kind: "muscle", fma: ["FMA22558", "FMA22560"]}
+  tibialis_anterior:         {cell: 298, tag: 14, kind: "muscle", fma: ["FMA22544"]}
+  extensor_digitorum_longus: {cell: 300, tag: 15, kind: "muscle", fma: ["FMA22548", "FMA22550"]}
+  fibularis_longus:          {cell: 304, tag: 16, kind: "muscle", fma: ["FMA22552"]}
+  fibularis_brevis:          {cell: 306, tag: 17, kind: "muscle", fma: ["FMA22554"]}
+  tibialis_posterior:        {cell: 292, tag: 18, kind: "muscle", fma: ["FMA65018"]}
+
+# Adjustable anatomical envelopes
+envelopes:
+  connective_closing_radius_m: 0.0055   # Morphological closing radius to form deep fascia compartment
+  fascia_smooth_sigma_theta: 2.0        # Angular smoothing of fascia radius r_fascia(theta, z)
+  fascia_smooth_sigma_z: 1.5            # Axial smoothing of fascia radius r_fascia(theta, z)
+  fat_thickness_m: 0.0060               # Adjustable subcutaneous fat (e.g. 0.0025 thin, 0.0140 thick)
+  skin_thickness_m: 0.0015              # Adjustable outer skin envelope (~1.5 mm)
+
+# Anatomical landmarks referenced by electrode strip placement
+landmarks:
+  distal_cut_ankle_ref:
+    z_m: 0.000
+    description: "Distal cut just above ankle malleoli (z_glb = 0.045 m)"
+  mid_calf_ref:
+    z_m: 0.140
+    description: "Mid-segment reference (50% of modelled leg length)"
+  proximal_cut_knee_ref:
+    z_m: 0.280
+    description: "Proximal cut just below knee / fibular head (z_glb = 0.325 m)"
+  anterior_tibial_crest:
+    theta_deg: 0.0
+    description: "+X axis (anterior shin border)"
+  medial_border:
+    theta_deg: 90.0
+    description: "+Y axis (medial aspect of right leg)"
+  posterior_midline:
+    theta_deg: 180.0
+    description: "-X axis (posterior calf midline)"
+  lateral_border:
+    theta_deg: -90.0
+    description: "-Y axis (lateral aspect of right leg, fibula side)"
+
+# Parametric conforming electrode strip (same interface as Stage 1)
+electrode_strip:
+  enabled: true
+  count: 4
+  shape: "circular"             # "circular" | "rectangular" | "rounded_rect" | "oval"
+  diameter_m: 0.0100
+  width_m: 0.0100
+  length_m: 0.0160
+  corner_radius_m: 0.0020
+  pitch_m: 0.0200
+  gel_thickness_m: 0.0010
+  electrode_thickness_m: 0.0004
+  backing_thickness_m: 0.0006
+  backing_margin_along_m: 0.0060
+  backing_margin_across_m: 0.0060
+  backing_corner_radius_m: 0.0040
+  backing_touches_skin: true
+  placement:
+    z_landmark: "distal_cut_ankle_ref"
+    z_offset_m: 0.1850          # Over proximal-mid gastrocnemius belly (185 mm above distal cut)
+    theta_landmark: "anterior_tibial_crest"
+    theta_offset_deg: 155.0     # Posterior-medial gastrocnemius medial head (right leg)
+    strip_orientation_deg: 0.0  # 0 = axial (+Z), 90 = circumferential (+theta)
+
+# Structured conformal O-grid mesh controls (graded around electrode strip)
+mesh:
+  core_grid_n: 16               # Core square resolution (per side)
+  radial_muscle_layers: 6       # Radial layers from core square out to deep fascia
+  radial_fat_layers: 3          # Radial layers through subcutaneous fat
+  radial_skin_layers: 2         # Radial layers through 1.5 mm skin envelope
+  radial_gel_layers: 2          # Radial layers through 1.0 mm electrode gel
+  radial_metal_layers: 1        # Layer through 0.4 mm metal plate
+  radial_backing_layers: 1      # Layer through 0.6 mm backing cap
+  n_z_far: 16                   # Axial divisions outside the strip
+  n_z_strip_step_m: 0.0016      # Axial target step inside strip window
+  n_ang_strip_step_m: 0.0016    # Arc-length target step across strip angular span
+  smooth_iterations: 2          # Gentle Laplacian smoothing (Jacobian-guarded, detJ > 0)
+  element_order: 1              # 1 = tet4 (linear), 2 = tet10 (quadratic)
+  export_msh_v41: true
+  export_msh_v22: true
+  export_vtu: true
+  export_step_strip: true       # Export conforming electrode strip CAD STEP
+  export_stl_per_surface: true
+
+# Muscle fibre direction assignment (Stage 2: per-muscle PCA/centreline tangent spline)
+muscle_fibres:
+  mode: "per_muscle_centreline" # "per_muscle_centreline" | "axial"
+  smoothing_sigma_slices: 2.0
+
+# Example volume conduction solve settings
+example_solve:
+  frequency_hz: 100.0
+  active_skin_model: "skin_wet"
+  active_muscle_model: "muscle_anisotropic_in_vivo"
+  source_electrode_index: 2
+  sink_electrode_index: 3
+  injected_current_a: 0.0010
+  cg_tol: 1.0e-9
+  cg_max_iter: 4000

@@ -1,0 +1,21 @@
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Generated heavy outputs & handoff archives (regenerated locally or attached as Releases)
+outputs/
+handoff/
+*.zip
+!data/bodyparts3d/*.zip
+data/bodyparts3d/human-muscle-rig-male-1.2.0.zip
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

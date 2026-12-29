@@ -1,0 +1,197 @@
+# Editable Electrical Material Properties Table for Human Lower Leg FEA
+#
+# All conductivity (sigma) values in S/m.
+# Relative permittivity (epsilon_r) is dimensionless.
+# Vacuum permittivity: epsilon_0 = 8.854187817e-12 F/m.
+#
+# PRIMARY VERIFIED SOURCES:
+#   [G96]  Gabriel S., Lau R.W., Gabriel C. (1996). "The dielectric properties of
+#          biological tissues: III. Parametric models for the dielectric spectrum
+#          of tissues." Phys. Med. Biol. 41(11):2271-2293. Table 1 (4-Cole-Cole).
+#          Also mirrored by IT'IS Foundation Database v4.2 (Refs [106-109,140-143])
+#          and IFAC-CNR / WebNIR (http://niremf.ifac.cnr.it/tissprop/).
+#          NOTE: Below 1 MHz (especially < 1 kHz), Gabriel et al. explicitly warn
+#          that the 4-Cole-Cole model is a "best estimate" with larger uncertainty
+#          (up to factor ~2 due to electrode polarization corrections).
+#   [K25]  PMC11742663 (2025). "Estimating Human Fat and Muscle Conductivity From
+#          100 Hz to 1 MHz Using Measurements and Modelling." In vivo human forearm
+#          probabilistic inverse estimate (< 10 kHz).
+#   [F04]  Farina et al. analytical multilayer cylinder parameters as reported in
+#          emgforge (Halatsis et al., 2026, arXiv:2609.17216v1, Table 2).
+#   [P23]  PMC10757336 (2023) / JANUS bioreactor electrode/PET table (MIT 2023 refs).
+#   [H25]  Hydrogel bioelectrode literature range (e.g. RSC Mater. Horiz. 2025/2026,
+#          ACS Biomater. Sci. Eng. 2023: 0.027 - 2.3 S/m for ionic sEMG hydrogels).
+#
+# ESTIMATE FLAG:
+#   Every parameter not directly measured/published for the exact tissue orientation
+#   or material grade has `is_estimate: true` and an explanation note.
+#   Values at discrete sEMG frequencies (10, 50, 100, 200, 500, 1000 Hz) are computed
+#   programmatically from the verified 4-Cole-Cole parameters below via
+#   src/config_loader.py so there are zero hand-transcribed rounding mistakes.
+
+constants:
+  epsilon_0_f_per_m: 8.854187817e-12
+
+target_frequencies_hz: [10.0, 50.0, 100.0, 200.0, 500.0, 1000.0]
+
+# 4-Cole-Cole parametric models (Table 1 of Gabriel, Lau & Gabriel 1996, p. 2291)
+# eps_hat(w) = eps_inf + sum_n (delta_eps_n / (1 + (j*w*tau_n)^(1-alpha_n))) + sigma_i / (j*w*eps_0)
+# Units: tau in SECONDS, sigma_i in S/m.
+cole_cole_models:
+  skin_dry:
+    label: "Skin (dry, Gabriel 1996)"
+    source: "[G96] Table 1, p. 2291 (Skin dry); IT'IS v4.2 ref [109]"
+    is_estimate: false
+    notes: "Dry stratum corneum dominates low-frequency impedance; very low sigma below 1 kHz."
+    eps_inf: 4.0
+    sigma_i: 0.0002
+    poles:
+      - {delta_eps: 32.0,    tau_s: 7.23e-12,   alpha: 0.00}
+      - {delta_eps: 1100.0,  tau_s: 32.48e-9,   alpha: 0.20}
+      - {delta_eps: 0.0,     tau_s: 1.0,        alpha: 0.00}
+      - {delta_eps: 0.0,     tau_s: 1.0,        alpha: 0.00}
+
+  skin_wet:
+    label: "Skin (wet, Gabriel 1996)"
+    source: "[G96] Table 1, p. 2291 (Skin wet); IT'IS v4.2 ref [109]"
+    is_estimate: false
+    notes: "Hydrated/gel-coupled skin approximation; still higher impedance than prepared analytical skin models."
+    eps_inf: 4.0
+    sigma_i: 0.0004
+    poles:
+      - {delta_eps: 39.0,    tau_s: 7.96e-12,   alpha: 0.10}
+      - {delta_eps: 280.0,   tau_s: 79.58e-9,   alpha: 0.00}
+      - {delta_eps: 3.0e4,   tau_s: 1.59e-6,    alpha: 0.16}
+      - {delta_eps: 3.0e4,   tau_s: 1.592e-3,   alpha: 0.20}
+
+  fat_infiltrated:
+    label: "Subcutaneous fat (infiltrated, Gabriel 1996)"
+    source: "[G96] Table 1, p. 2291 (Fat infiltrated); IT'IS v4.2 ref [109]"
+    is_estimate: false
+    notes: "Standard adipose tissue model with typical minor fluid/connective infiltration. Note [K25] reports higher in vivo forearm fat estimate (~0.21 S/m at 10 kHz, wide 95% CrI 0.12-0.31)."
+    eps_inf: 2.5
+    sigma_i: 0.0350
+    poles:
+      - {delta_eps: 9.0,     tau_s: 7.96e-12,   alpha: 0.20}
+      - {delta_eps: 35.0,    tau_s: 15.92e-9,   alpha: 0.10}
+      - {delta_eps: 3.3e4,   tau_s: 159.15e-6,  alpha: 0.05}
+      - {delta_eps: 1.0e7,   tau_s: 15.915e-3,  alpha: 0.01}
+
+  fat_not_infiltrated:
+    label: "Fat (not infiltrated, pure lipid ref, Gabriel 1996)"
+    source: "[G96] Table 1, p. 2291 (Fat not infiltrated); IT'IS v4.2 ref [109]"
+    is_estimate: false
+    notes: "Lower-bound adipose reference (less vascular/connective content)."
+    eps_inf: 2.5
+    sigma_i: 0.0100
+    poles:
+      - {delta_eps: 3.0,     tau_s: 7.96e-12,   alpha: 0.20}
+      - {delta_eps: 15.0,    tau_s: 15.92e-9,   alpha: 0.10}
+      - {delta_eps: 3.3e4,   tau_s: 159.15e-6,  alpha: 0.05}
+      - {delta_eps: 1.0e7,   tau_s: 7.958e-3,   alpha: 0.01}
+
+  muscle_isotropic_gabriel:
+    label: "Skeletal muscle (homogenized/isotropic, Gabriel 1996)"
+    source: "[G96] Table 1, p. 2291 (Muscle); IT'IS v4.2 ref [109]"
+    is_estimate: false
+    notes: "Gabriel notes coaxial probe fringing field averages parallel and transverse orientations; not pure longitudinal or transverse."
+    eps_inf: 4.0
+    sigma_i: 0.2000
+    poles:
+      - {delta_eps: 50.0,    tau_s: 7.23e-12,   alpha: 0.10}
+      - {delta_eps: 7000.0,  tau_s: 353.68e-9,  alpha: 0.10}
+      - {delta_eps: 1.2e6,   tau_s: 318.31e-6,  alpha: 0.10}
+      - {delta_eps: 2.5e7,   tau_s: 2.274e-3,   alpha: 0.00}
+
+  bone_cortical:
+    label: "Bone, cortical (tibia / fibula, Gabriel 1996)"
+    source: "[G96] Table 1, p. 2291 (Bone cortical); IT'IS v4.2 ref [109]"
+    is_estimate: false
+    notes: "Used for solid tibia and fibula regions in Stage 1."
+    eps_inf: 2.5
+    sigma_i: 0.0200
+    poles:
+      - {delta_eps: 10.0,    tau_s: 13.26e-12,  alpha: 0.20}
+      - {delta_eps: 180.0,   tau_s: 79.58e-9,   alpha: 0.20}
+      - {delta_eps: 5.0e3,   tau_s: 159.15e-6,  alpha: 0.20}
+      - {delta_eps: 1.0e5,   tau_s: 15.915e-3,  alpha: 0.00}
+
+  bone_cancellous:
+    label: "Bone, cancellous (reference for optional trabecular core, Gabriel 1996)"
+    source: "[G96] Table 1, p. 2291 (Bone cancellous); IT'IS v4.2 ref [109]"
+    is_estimate: false
+    notes: "Provided for completeness / Stage 2 option; Stage 1 models solid cortical bone."
+    eps_inf: 2.5
+    sigma_i: 0.0700
+    poles:
+      - {delta_eps: 18.0,    tau_s: 13.26e-12,  alpha: 0.22}
+      - {delta_eps: 300.0,   tau_s: 79.58e-9,   alpha: 0.25}
+      - {delta_eps: 2.0e4,   tau_s: 159.15e-6,  alpha: 0.20}
+      - {delta_eps: 2.0e7,   tau_s: 15.915e-3,  alpha: 0.00}
+
+  connective_tissue_tendon:
+    label: "Connective tissue / fascia proxy (Tendon, Gabriel 1996)"
+    source: "[G96] Table 1, p. 2291 (Tendon); IT'IS v4.2 ref [109]"
+    is_estimate: true
+    notes: "ESTIMATE proxy for Stage 2 intermuscular connective tissue/fascia region (Gabriel has Tendon, not separate intermuscular septa)."
+    eps_inf: 4.0
+    sigma_i: 0.2500
+    poles:
+      - {delta_eps: 42.0,    tau_s: 12.24e-12,  alpha: 0.10}
+      - {delta_eps: 60.0,    tau_s: 6.37e-9,    alpha: 0.10}
+      - {delta_eps: 6.0e4,   tau_s: 318.31e-6,  alpha: 0.22}
+      - {delta_eps: 2.0e7,   tau_s: 1.326e-3,   alpha: 0.00}
+
+# Alternative / Anisotropic / Non-biological material entries (quasi-static < 10 kHz)
+direct_models:
+  skin_prepared_analytical:
+    label: "Skin (prepared/hydrated thin-layer analytical sEMG convention)"
+    sigma_s_per_m: 1.0
+    epsilon_r: 1000.0
+    source: "[F04] Farina et al. analytical 4-layer cylinder Table 2 (emgforge arXiv:2609.17216v1)"
+    is_estimate: true
+    notes: "ESTIMATE for epsilon_r. Literature disagrees ~2000x between dry skin (Gabriel ~4.6e-4 S/m) and analytical prepared skin (1.0 S/m); keep skin as its own domain to sweep."
+
+  muscle_anisotropic_in_vivo:
+    label: "Skeletal muscle (anisotropic in vivo human forearm, < 10 kHz)"
+    sigma_parallel_s_per_m: 0.56    # 95% CrI: 0.52 - 0.60 S/m
+    sigma_transverse_s_per_m: 0.13  # 95% CrI: 0.10 - 0.16 S/m
+    anisotropy_ratio: 4.31
+    epsilon_r_source_cole_cole: "muscle_isotropic_gabriel"
+    source: "[K25] PMC11742663 (2025) for sigma_par / sigma_perp (< 10 kHz); [G96] muscle for epsilon_r"
+    is_estimate: true
+    notes: "sigma values directly from [K25]. Directional low-frequency epsilon_r is NOT separated in [G96], so Gabriel isotropic epsilon_r is flagged as an estimate."
+
+  muscle_anisotropic_farina:
+    label: "Skeletal muscle (anisotropic analytical cylinder benchmark, 5:1)"
+    sigma_parallel_s_per_m: 0.50
+    sigma_transverse_s_per_m: 0.10
+    anisotropy_ratio: 5.00
+    epsilon_r_source_cole_cole: "muscle_isotropic_gabriel"
+    source: "[F04] Farina et al. analytical cylinder (emgforge arXiv:2609.17216v1, Table 2)"
+    is_estimate: true
+    notes: "Canonical 5:1 low-frequency sEMG analytical benchmark values; directional epsilon_r uses [G96] estimate."
+
+  electrode_gel:
+    label: "Electrode conductive hydrogel (sEMG)"
+    sigma_s_per_m: 1.0              # Typical range across published hydrogels: 0.027 - 2.3 S/m (ACS 2023, RSC 2025)
+    epsilon_r: 80.0                 # Aqueous-dominated polymer matrix estimate
+    source: "[H25] Representative midpoint of published sEMG hydrogel conductivities (e.g., ACS Biomater. 2023: 0.1-1.0 S/m; RSC 2025: 0.145-2.3 S/m)"
+    is_estimate: true
+    notes: "ESTIMATE: Replace with exact manufacturer datasheet value for your selected hydrogel formulation (e.g., Axelgaard / Ambu / custom PAM)."
+
+  electrode_metal:
+    label: "Electrode plate (Ag/AgCl / conductive metal layer)"
+    sigma_s_per_m: 1.0e4            # High-conductivity equipotential numeric value (> 1.7e4x muscle)
+    epsilon_r: 1.0
+    source: "[P23] PMC10757336 Table 1 (metallic/ITO electrode = 1.0e6 S/m); capped at 1e4 S/m for solver conditioning"
+    is_estimate: true
+    notes: "ESTIMATE: Real metallic/AgCl electrodes are >= 1e6 S/m; 1e4 S/m keeps plate equipotential (< 1e-4 V spread) while improving linear solver conditioning 100x."
+
+  strip_backing:
+    label: "Flexible insulating strip backing (PDMS / silicone / PET)"
+    sigma_s_per_m: 1.0e-8           # Numerically insulating (> 2e4x below dry skin)
+    epsilon_r: 3.0
+    source: "[P23] PMC10757336 Table 1 (PET epsilon_r = 3); silicone/PDMS range ~2.7-3.0"
+    is_estimate: true
+    notes: "ESTIMATE: True polymer bulk conductivity (e.g., PET 1e-21 S/m) severely degrades CG conditioning; 1e-8 S/m is numerically insulating (< 0.001% leakage)."

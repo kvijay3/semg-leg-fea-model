@@ -1,0 +1,172 @@
+# Stage 1 Parametric Lower-Leg Model Configuration
+# All lengths in METRES (SI units). All angles in DEGREES.
+#
+# Coordinate system (Right-handed Cartesian, right lower leg):
+#   Origin (0, 0, 0): Center of distal cut plane (just above ankle malleoli).
+#   +Z : Proximal (toward knee; range [0, leg.length_m]).
+#   +X : Anterior (shin / tibial crest direction; theta = 0 deg).
+#   +Y : Medial (inner side of right leg; theta = +90 deg).
+#   -X : Posterior (calf / gastrocnemius; theta = 180 deg).
+#   -Y : Lateral (outer side of right leg, fibula side; theta = -90 / 270 deg).
+#
+# Note on mechanics readiness:
+#   - All tissue interfaces are exact conformal shared faces (zero gaps/overlaps).
+#   - Strip backing, electrode plates, and conductive gel are distinct solid volumes.
+#   - Changing any parameter here and re-running run_stage1.py rebuilds CAD + mesh.
+
+model:
+  name: "lower_leg_right_stage1"
+  leg_side: "right"
+  units: "m"
+  description: "Parametric concentric/elliptical right lower leg (below knee to above ankle)"
+
+# Anatomical landmarks referenced by the electrode strip placement
+landmarks:
+  distal_cut_ankle_ref:
+    z_m: 0.000
+    description: "Distal transverse cut just above medial/lateral malleoli"
+  mid_calf_ref:
+    z_m: 0.140
+    description: "Mid-segment reference (50% of modelled leg length)"
+  proximal_cut_knee_ref:
+    z_m: 0.280
+    description: "Proximal transverse cut just below knee / fibular head"
+  anterior_tibial_crest:
+    theta_deg: 0.0
+    description: "+X axis (anterior border of tibia)"
+  medial_border:
+    theta_deg: 90.0
+    description: "+Y axis (medial aspect of right leg)"
+  posterior_midline:
+    theta_deg: 180.0
+    description: "-X axis (posterior calf midline)"
+  lateral_border:
+    theta_deg: -90.0
+    description: "-Y axis (lateral aspect of right leg, fibula side)"
+
+# Leg cross-section and longitudinal profile
+leg:
+  # Segment length (typical adult segment below knee to above ankle: 0.26 - 0.32 m)
+  length_m: 0.280
+
+  # Outer skin semi-axes at z = z_ref_m (mid-calf reference)
+  # Default slightly elliptical adult calf: 112 mm AP x 104 mm ML (~340 mm circumference)
+  skin_radius_ap_m: 0.0560      # Semi-axis along X (anterior-posterior)
+  skin_radius_ml_m: 0.0520      # Semi-axis along Y (medial-lateral)
+
+  # Optional linear taper (1.0 = uniform cylinder/elliptical cylinder for clean benchmarks)
+  # Set e.g. distal_scale: 0.72, proximal_scale: 1.12 for a tapered calf profile
+  distal_scale: 1.00
+  proximal_scale: 1.00
+  loft_sections: 9              # Number of cross-sections when distal/proximal != 1.0
+
+  # Layer thicknesses (radial offset inward from outer skin surface)
+  skin_thickness_m: 0.0015      # 1.5 mm adjustable skin envelope
+  fat_thickness_m: 0.0060       # 6.0 mm adjustable subcutaneous fat (e.g. 0.002 thin, 0.015 thick)
+
+  # Bones (solid cortical bone cylinders/elliptical cylinders inside muscle compartment)
+  tibia:
+    center_x_m: 0.0140          # Anterior offset (+X)
+    center_y_m: 0.0060          # Medial offset (+Y)
+    radius_ap_m: 0.0140         # AP semi-axis
+    radius_ml_m: 0.0120         # ML semi-axis
+    rotation_deg: 0.0           # Cross-section orientation in XY plane
+
+  fibula:
+    center_x_m: -0.0040         # Slightly posterior (-X)
+    center_y_m: -0.0220         # Lateral offset (-Y, right leg)
+    radius_ap_m: 0.0075         # AP semi-axis
+    radius_ml_m: 0.0065         # ML semi-axis
+    rotation_deg: 0.0
+
+  # Optional check flag: minimum required tissue clearance between bones and muscle wall
+  min_bone_clearance_m: 0.0030
+
+# Parametric skin electrode strip
+# Easily swap electrode count, shape, size, spacing, thicknesses, and placement.
+electrode_strip:
+  enabled: true
+  count: 4                      # Number of electrodes in linear strip (named electrode_1..N)
+
+  # Electrode footprint shape: "circular" | "rectangular" | "rounded_rect" | "oval"
+  shape: "circular"
+
+  # Dimensions (used according to shape):
+  diameter_m: 0.0100            # 10 mm diameter (for "circular")
+  width_m: 0.0100               # Along-strip width (for "rectangular", "rounded_rect", "oval")
+  length_m: 0.0160              # Across-strip length (for "rectangular", "rounded_rect", "oval")
+  corner_radius_m: 0.0020       # Corner fillet (for "rounded_rect")
+
+  # Center-to-center spacing along the strip axis
+  pitch_m: 0.0200               # 20 mm center-to-center spacing (10 mm edge-to-edge for 10 mm discs)
+
+  # Layer thicknesses normal to skin surface
+  gel_thickness_m: 0.0010       # 1.0 mm conductive hydrogel pad (contacts skin directly)
+  electrode_thickness_m: 0.0004 # 0.4 mm conductive electrode disc/plate (Ag/AgCl foil/backing)
+  backing_thickness_m: 0.0006   # 0.6 mm flexible insulating substrate over electrodes
+
+  # Strip backing footprint margins around the electrode array
+  backing_margin_along_m: 0.0060
+  backing_margin_across_m: 0.0060
+  backing_corner_radius_m: 0.0040
+  # If true, backing forms a skirt down to skin around gel pads (adhesive patch, mechanics-ready).
+  # If false, backing sits cleanly on top of the metal electrodes only.
+  backing_touches_skin: true
+
+  # Position relative to named landmarks:
+  # Default: over posterior-medial calf belly (representative gastrocnemius sEMG site)
+  placement:
+    z_landmark: "distal_cut_ankle_ref"
+    z_offset_m: 0.1600          # Distance proximally from z_landmark (m)
+    theta_landmark: "anterior_tibial_crest"
+    theta_offset_deg: 165.0     # Angle CCW from +X looking down from +Z (165 deg = posterior-medial)
+    strip_orientation_deg: 0.0  # 0 = strip runs proximally (+Z); 90 = circumferentially (+theta)
+
+# Muscle fibre direction assignment (Stage 1: longitudinal along +Z with optional pennation)
+muscle_fibres:
+  # Default axial direction aligned with leg shaft (+Z)
+  # Optional tilt/pennation angle (degrees) in the local (radial, axial) plane
+  pennation_angle_deg: 0.0
+  azimuth_mode: "axial"         # "axial" | "radial_pennate"
+
+# Mesh sizing and export configuration (matched to FEniCSx / DOLFINx & Elmer FEM)
+mesh:
+  # Element order: 1 = linear (tet4 / P1, default starter), 2 = quadratic (tet10 / P2)
+  element_order: 1
+
+  # Global mesh sizes (metres)
+  size_global_max_m: 0.0140     # Bulk interior far from electrodes (muscle/bones)
+  size_global_min_m: 0.00035    # Hard lower bound
+  size_skin_m: 0.0050           # Far-field skin size away from strip (graded smoothly)
+  size_skin_under_strip_m: 0.00075  # Refined through-skin size under electrodes (2+ layers across 1.5 mm)
+  size_fat_under_strip_m: 0.0020    # Refined subcutaneous fat below strip
+  size_electrode_m: 0.0010      # Surface/volume size on gel & electrode discs
+  size_backing_m: 0.0020        # Backing substrate element size
+  size_bone_m: 0.0035           # Cortical tibia & fibula (< 2% volume error)
+
+  # Refinement zone radii around each electrode center (metres)
+  refine_dist_min_m: 0.0070
+  refine_dist_max_m: 0.0300
+
+  # Gmsh 3D algorithm (1 = Delaunay, 4 = Frontal, 10 = HXT parallel Delaunay)
+  algorithm_3d: 1
+  optimize_iterations: 5
+  optimize_netgen: false
+
+  # Export formats
+  export_msh_v41: true          # Recommended for FEniCSx / DOLFINx
+  export_msh_v22: true          # Recommended for ElmerGrid / legacy tools
+  export_vtu: true              # ParaView / PyVista / VTK inspection
+  export_step: true             # Full Stage 1 assembly + isolated strip STEP
+  export_stl_per_surface: true  # Watertight STL per tissue/electrode solid and interface
+
+# Example volume conduction solve settings (quasi-static sEMG / bipolar pair check)
+example_solve:
+  frequency_hz: 100.0           # Dominant sEMG band representative frequency (Hz)
+  active_skin_model: "skin_wet" # "skin_dry" | "skin_wet" | "skin_prepared_analytical"
+  active_muscle_model: "muscle_anisotropic_in_vivo" # "muscle_anisotropic_in_vivo" | "muscle_anisotropic_farina" | "muscle_isotropic_gabriel"
+  source_electrode_index: 2     # 1-based index (electrode_2 -> +I)
+  sink_electrode_index: 3       # 1-based index (electrode_3 -> -I)
+  injected_current_a: 0.0010    # 1.0 mA bipolar test current (linear problem; scales directly)
+  cg_tol: 1.0e-9
+  cg_max_iter: 4000
